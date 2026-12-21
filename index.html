@@ -1,0 +1,658 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Who's talking</title>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Who's talking">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="theme-color" content="#ffffff">
+<link rel="apple-touch-icon" href="icon.png">
+<link rel="manifest" href="manifest.json">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#111214);--ink:light-dark(#111111,#f4f4f4);--mute:light-dark(#5b5f66,#a3a7ad);--line:light-dark(#e3e5e8,#2a2c30);--panel:light-dark(#f4f5f7,#1b1c1f);--accent:#1f5fd6;--cap:30px}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.45 "Atkinson Hyperlegible",system-ui,-apple-system,sans-serif;overflow:hidden;display:flex;flex-direction:column;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+button,select,input,textarea{font:inherit;color:inherit}
+button{min-height:44px;padding:0 16px;border-radius:12px;border:1px solid var(--line);background:var(--panel);cursor:pointer}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+button.primary{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:700}
+button.danger{color:#c92a2a}
+input[type=text],select,textarea{min-height:44px;font-size:17px;padding:8px 12px;border-radius:10px;border:1px solid var(--line);background:var(--bg)}
+header{display:flex;align-items:center;gap:10px;padding:10px 16px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+header h1{font-size:22px;margin:0;flex:1;white-space:nowrap}
+#status{color:var(--mute);font-size:15px;flex-basis:100%;order:3}
+#status b{color:var(--ink)}
+#log{flex:1;overflow-y:auto;padding:12px 16px 24px;-webkit-overflow-scrolling:touch}
+.empty{color:var(--mute);font-size:20px;max-width:34em;margin:8vh auto;text-align:center}
+.e{display:grid;grid-template-columns:8px minmax(0,1fr);gap:14px;margin:0 0 14px;max-width:1100px}
+.e .bar{border-radius:4px;background:var(--c)}
+.e .who{display:inline-flex;align-items:center;gap:6px;border:0;background:none;padding:0;min-height:32px;font-weight:700;font-size:max(18px,calc(var(--cap)*.7));color:var(--c)}
+.e .who:after{content:"▾";font-size:.7em;opacity:.6}
+.e .who.guess{opacity:.7}
+.e .t{font-size:var(--cap);line-height:1.3;overflow-wrap:anywhere}
+.e.live .t{color:var(--mute)}
+.e.pending .t:after{content:" …";color:var(--mute)}
+#now{display:flex;align-items:center;gap:12px;padding:12px 16px;border-top:1px solid var(--line);background:var(--panel)}
+#nowWho{flex:1;font-size:24px;font-weight:700;display:flex;align-items:center;gap:12px}
+#nowWho i{width:22px;height:22px;border-radius:50%;background:var(--c,#9aa0a6);flex:none}
+#nowWho.quiet{color:var(--mute);font-weight:400}
+#meter{width:80px;height:10px;border-radius:5px;background:var(--line);overflow:hidden;flex:none}
+#meter div{height:100%;width:0;background:var(--accent);transition:width .1s}
+#go{min-width:140px;min-height:60px;font-size:22px}
+#go.on{background:#c92a2a;border-color:#c92a2a}
+dialog{border:0;border-radius:18px;padding:0;width:min(720px,94vw);max-height:90vh;background:var(--bg);color:var(--ink);box-shadow:0 20px 60px rgba(0,0,0,.35)}
+dialog::backdrop{background:rgba(0,0,0,.45)}
+.dh{display:flex;align-items:center;gap:12px;padding:14px 18px;border-bottom:1px solid var(--line)}
+.dh h2{margin:0;font-size:22px;flex:1}
+.db{padding:16px 18px;overflow-y:auto;max-height:calc(90vh - 70px)}
+.person{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 14px;align-items:center;padding:14px 0;border-bottom:1px solid var(--line)}
+.person .dot{width:28px;height:28px;border-radius:50%;background:var(--c);grid-row:span 2}
+.person .nm{font-size:20px;font-weight:700}
+.person .info{color:var(--mute);font-size:15px}
+.person .acts{grid-column:2;display:flex;flex-wrap:wrap;gap:8px;margin-top:6px}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:12px 0}
+.row>input[type=text]{flex:1;min-width:180px}
+.hint{color:var(--mute);font-size:15px}
+#passage{font-size:26px;line-height:1.45;background:var(--panel);border-radius:14px;padding:18px;margin:10px 0 14px}
+#recBar{height:14px;border-radius:7px;background:var(--line);overflow:hidden}
+#recBar div{height:100%;width:0;background:#2b8a3e}
+label.set{display:block;margin:16px 0 4px;font-weight:700}
+input[type=range]{width:100%;height:44px}
+.menu{display:flex;flex-direction:column;gap:8px}
+.menu button{text-align:left;display:flex;align-items:center;gap:12px;font-size:19px}
+.menu button i{width:18px;height:18px;border-radius:50%;background:var(--c);flex:none}
+textarea{width:100%;min-height:120px;font-size:13px}
+#prog{height:8px;border-radius:4px;background:var(--line);overflow:hidden;margin-top:6px;max-width:420px}
+#prog div{height:100%;width:0;background:var(--accent)}
+@media(max-width:600px){:root{--cap:24px}#go{min-width:110px}header h1{font-size:19px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<header>
+  <h1>Who's talking</h1>
+  <button id="btnPeople">People</button>
+  <button id="btnSmaller" aria-label="Smaller text">A−</button>
+  <button id="btnBigger" aria-label="Bigger text">A+</button>
+  <button id="btnSettings">Settings</button>
+  <div id="status">Getting ready…<div id="prog"><div></div></div></div>
+</header>
+
+<main id="log" aria-live="polite">
+  <div class="empty" id="empty">Tap <b>Start</b> and captions will appear here, with the name of whoever is talking.<br><br>First, open <b>People</b> and let each person record their voice once.</div>
+</main>
+
+<div id="now">
+  <div id="nowWho" class="quiet"><i></i><span>Not listening</span></div>
+  <div id="meter" aria-hidden="true"><div></div></div>
+  <button id="go" class="primary" disabled>Start</button>
+</div>
+
+<dialog id="dlgPeople">
+  <div class="dh"><h2>People</h2><button data-close>Done</button></div>
+  <div class="db">
+    <p class="hint">Each person reads a short passage aloud once (about 30 seconds). The more they read, the better the app recognises them. Record in a quiet room, holding the iPad where it will usually sit.</p>
+    <div id="peopleList"></div>
+    <div class="row"><input type="text" id="newName" placeholder="Name, e.g. Sarah" autocomplete="off"><button id="addPerson" class="primary">Add person</button></div>
+  </div>
+</dialog>
+
+<dialog id="dlgRecord">
+  <div class="dh"><h2 id="recTitle">Record voice</h2><button id="recCancel">Cancel</button></div>
+  <div class="db">
+    <p class="hint" id="recHint">Tap Start recording, then read this aloud in a normal voice:</p>
+    <div id="passage"></div>
+    <div id="recBar"><div></div></div>
+    <p class="hint" id="recInfo">0 seconds of speech</p>
+    <div class="row"><button id="recGo" class="primary">Start recording</button><button id="recDone" disabled>Save voice</button></div>
+  </div>
+</dialog>
+
+<dialog id="dlgWho">
+  <div class="dh"><h2>Who said this?</h2><button data-close>Cancel</button></div>
+  <div class="db"><p class="hint">Choosing the right person also teaches the app their voice.</p><div class="menu" id="whoMenu"></div></div>
+</dialog>
+
+<dialog id="dlgSettings">
+  <div class="dh"><h2>Settings</h2><button data-close>Done</button></div>
+  <div class="db">
+    <label class="set" for="engine">Speech recognition</label>
+    <select id="engine">
+      <option value="moonshine">Fast (Moonshine)</option>
+      <option value="whisper">Careful (Whisper, slower)</option>
+    </select>
+    <p class="hint">Both run entirely on this iPad. Nothing you say is sent anywhere.</p>
+    <label class="set" for="strict">How sure before naming someone: <span id="strictVal"></span></label>
+    <input type="range" id="strict" min="0.2" max="0.7" step="0.02">
+    <p class="hint">Move right if it names the wrong person. Move left if it says "Someone" too often.</p>
+    <label class="set" for="sens">Microphone sensitivity: <span id="sensVal"></span></label>
+    <input type="range" id="sens" min="4" max="20" step="1">
+    <p class="hint">Move left to pick up quieter or more distant speech; right to ignore background noise.</p>
+    <label class="set"><input type="checkbox" id="autoLearn"> Keep learning voices during conversations</label>
+    <label class="set">Clear the captions</label>
+    <button id="clearLog" class="danger">Clear captions</button>
+    <label class="set">Back up voices</label>
+    <p class="hint">Copies everyone's saved voice so it can be restored on another device or after clearing Safari.</p>
+    <div class="row"><button id="copyBackup">Copy backup</button><button id="showRestore">Restore from backup</button></div>
+    <div id="restoreBox" hidden><textarea id="restoreText" placeholder="Paste a backup here"></textarea><div class="row"><button id="doRestore" class="primary">Restore</button></div></div>
+    <label class="set">Caption a recording</label>
+    <p class="hint">Run a saved audio file (such as a voice memo) through the captions.</p>
+    <input type="file" id="feedFile" accept="audio/*">
+    <p class="hint" id="perf"></p>
+  </div>
+</dialog>
+
+<input type="file" id="enrollFile" accept="audio/*" hidden>
+
+<script type="module">
+{
+const SR = 16000, FRAME = 480;                 // 30 ms frames at 16 kHz
+const PALETTE = ['#1f5fd6', '#d9480f', '#2b8a3e', '#862e9c', '#c2255c', '#0b7285', '#e67700', '#5c940d'];
+const GUEST = '#868e96';
+const PASSAGE = "The north wind and the sun were arguing about which of them was stronger, when a traveller came along wrapped in a warm cloak. They agreed that whoever first made the traveller take off his cloak would be called the stronger. So the north wind blew as hard as he could, but the harder he blew, the more tightly the traveller wrapped his cloak around him. At last the north wind gave up. Then the sun shone out warmly, and straight away the traveller took off his cloak. And so the north wind had to admit that the sun was the stronger of the two. My favourite meal is a roast dinner with all the trimmings, and I like walking by the sea when the weather is fine.";
+const $ = (id) => document.getElementById(id);
+const store = {
+  get(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch { return d; } },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch { return false; } },
+};
+
+// ---------- settings & people ----------
+const settings = Object.assign({ engine: 'moonshine', strict: 0.4, sens: 10, autoLearn: true, cap: 30 }, store.get('wt.settings.v1', {}));
+let people = store.get('wt.people.v1', []);       // [{id,name,color,embs:[{v:[...],k:'enroll'|'fix'|'auto'}]}]
+const guests = [];                                  // session-only unknown voices
+const saveSettings = () => store.set('wt.settings.v1', settings);
+const savePeople = () => { if (!store.set('wt.people.v1', people)) setStatus('Could not save voices on this device (storage full or private browsing).'); };
+for (const p of people) p.centroid = centroid(p.embs);
+
+function centroid(embs) {
+  if (!embs.length) return null;
+  const c = new Float32Array(embs[0].v.length);
+  for (const e of embs) for (let i = 0; i < c.length; i++) c[i] += e.v[i];
+  return norm(c);
+}
+function norm(v) { let n = 0; for (const x of v) n += x * x; n = Math.sqrt(n) || 1; return v.map(x => x / n); }
+function cos(a, b) { let s = 0; for (let i = 0; i < a.length; i++) s += a[i] * b[i]; return s; }
+function round(v) { return Array.from(v, x => Math.round(x * 1e4) / 1e4); }
+
+function score(emb, embs, cen) {
+  const sims = embs.map(e => cos(emb, e.v)).sort((a, b) => b - a);
+  const knn = sims.slice(0, 3).reduce((a, b) => a + b, 0) / Math.min(3, sims.length);
+  return (cos(emb, cen) + knn) / 2;
+}
+function classify(emb) {
+  let best = null, bs = -1, second = -1;
+  for (const p of people) {
+    if (!p.centroid) continue;
+    const s = score(emb, p.embs, p.centroid);
+    if (s > bs) { second = bs; bs = s; best = p; } else if (s > second) second = s;
+  }
+  if (best && bs >= settings.strict) return { who: best, score: bs, margin: bs - Math.max(second, 0) };
+  return { who: null, score: bs };
+}
+function guestFor(emb) {
+  let best = null, bs = -1;
+  for (const g of guests) { const s = cos(emb, g.centroid); if (s > bs) { bs = s; best = g; } }
+  if (best && bs >= settings.strict + 0.05) {
+    best.embs.push({ v: emb }); best.centroid = centroid(best.embs); return best;
+  }
+  const g = { id: 'g' + (guests.length + 1), name: 'Someone ' + (guests.length + 1), color: GUEST, guest: true, embs: [{ v: emb }] };
+  g.centroid = centroid(g.embs); guests.push(g); return g;
+}
+function learn(p, emb, kind) {
+  p.embs.push({ v: round(emb), k: kind });
+  // Keep the newest automatic samples, never more than 80 in total.
+  const auto = p.embs.filter(e => e.k === 'auto');
+  if (auto.length > 20) p.embs.splice(p.embs.indexOf(auto[0]), 1);
+  while (p.embs.length > 80) { const i = p.embs.findIndex(e => e.k !== 'enroll'); p.embs.splice(i < 0 ? 0 : i, 1); }
+  p.centroid = centroid(p.embs);
+  savePeople();
+}
+
+// ---------- the AI worker ----------
+let worker, ready = false, reqId = 0;
+const pending = new Map();
+function ask(type, audio) {
+  return new Promise((resolve, reject) => {
+    const id = ++reqId;
+    pending.set(id, { resolve, reject });
+    const copy = audio.slice();
+    worker.postMessage({ type, id, audio: copy }, [copy.buffer]);
+  });
+}
+const perf = { asr: [], emb: [] };
+function startWorker() {
+  ready = false; $('go').disabled = true;
+  worker?.terminate();
+  worker = new Worker('worker.js', { type: 'module' });
+  worker.onmessage = (e) => {
+    const m = e.data;
+    if (m.type === 'progress') {
+      const pct = m.total ? m.loaded / m.total : 0;
+      $('prog').firstElementChild.style.width = (pct * 100).toFixed(1) + '%';
+      setStatus(`Downloading speech models (first time only): <b>${(m.loaded / 1e6).toFixed(0)} of ${(m.total / 1e6).toFixed(0)} MB</b>`, true);
+    } else if (m.type === 'ready') {
+      ready = true; $('go').disabled = false;
+      setStatus(people.length ? 'Ready. Tap Start.' : 'Ready. Add people first, then tap Start.');
+    } else if (m.type === 'error' && !m.id) {
+      setStatus('Could not load the speech models: ' + esc(m.message) + '. Check the internet connection and reload.');
+    } else if (pending.has(m.id)) {
+      const p = pending.get(m.id); pending.delete(m.id);
+      if (m.type === 'error') p.reject(new Error(m.message));
+      else {
+        (m.type === 'embed' ? perf.emb : perf.asr).push(m.ms);
+        p.resolve(m.type === 'embed' ? m.emb : m.text);
+      }
+    }
+  };
+  worker.onerror = (e) => setStatus('Speech engine error: ' + esc(e.message || 'unknown') + '. Try reloading.');
+  worker.postMessage({ type: 'load', asr: settings.engine });
+}
+function esc(s) { return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
+function setStatus(html, keepProg) {
+  $('status').innerHTML = html + (keepProg ? '<div id="prog"><div style="width:' + ($('prog')?.firstElementChild.style.width || 0) + '"></div></div>' : '');
+}
+
+// ---------- audio in ----------
+const WORKLET = `class Tap extends AudioWorkletProcessor{constructor(){super();this.b=new Float32Array(2048);this.n=0}
+process(i){const c=i[0]&&i[0][0];if(c){for(let k=0;k<c.length;k++){this.b[this.n++]=c[k];if(this.n===2048){this.port.postMessage(this.b.slice());this.n=0}}}return true}}
+registerProcessor('tap',Tap)`;
+let actx, stream, srcNode, tapNode, resampler, sink = null;   // sink: function receiving 16 kHz samples
+
+class Resampler {
+  constructor(rate) { this.r = rate / SR; this.w = Math.max(1, Math.round(this.r)); this.pos = 0; this.buf = new Float32Array(0); }
+  push(x) {
+    const b = new Float32Array(this.buf.length + x.length); b.set(this.buf); b.set(x, this.buf.length);
+    const out = []; let p = this.pos;
+    while (p + this.w < b.length) { const i = Math.floor(p); let s = 0; for (let k = 0; k < this.w; k++) s += b[i + k]; out.push(s / this.w); p += this.r; }
+    const keep = Math.floor(p); this.buf = b.slice(keep); this.pos = p - keep;
+    return Float32Array.from(out);
+  }
+}
+async function micOn() {
+  if (stream) return;
+  stream = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
+  actx = new (window.AudioContext || window.webkitAudioContext)();
+  await actx.resume();
+  const url = URL.createObjectURL(new Blob([WORKLET], { type: 'application/javascript' }));
+  await actx.audioWorklet.addModule(url);
+  srcNode = actx.createMediaStreamSource(stream);
+  tapNode = new AudioWorkletNode(actx, 'tap');
+  const mute = actx.createGain(); mute.gain.value = 0;
+  srcNode.connect(tapNode).connect(mute).connect(actx.destination);
+  resampler = new Resampler(actx.sampleRate);
+  tapNode.port.onmessage = (e) => { const s = resampler.push(e.data); if (sink) sink(s); };
+}
+function micOff() {
+  stream?.getTracks().forEach(t => t.stop()); stream = null;
+  try { actx?.close(); } catch {}
+  actx = null;
+}
+
+// ---------- splitting speech into sentences ----------
+class Segmenter {
+  constructor(h) { this.h = h; this.acc = new Float32Array(0); this.reset(); this.floor = -55; }
+  reset() { this.on = false; this.pre = []; this.seg = []; this.run = 0; this.quiet = 0; this.sinceLive = 0; this.sincePartial = 0; }
+  push(x) {
+    const b = new Float32Array(this.acc.length + x.length); b.set(this.acc); b.set(x, this.acc.length);
+    let o = 0;
+    for (; o + FRAME <= b.length; o += FRAME) this.frame(b.slice(o, o + FRAME));
+    this.acc = b.slice(o);
+  }
+  frame(f) {
+    let e = 0; for (const v of f) e += v * v;
+    const db = 10 * Math.log10(e / f.length + 1e-10);
+    const speech = db > Math.max(this.floor + settings.sens, -60);
+    if (!speech || !this.on) this.floor = db < this.floor ? this.floor * 0.7 + db * 0.3 : this.floor + 0.03;
+    this.h.level?.(db, this.floor);
+    if (!this.on) {
+      this.pre.push(f); if (this.pre.length > 10) this.pre.shift();
+      this.run = speech ? this.run + 1 : 0;
+      if (this.run >= 3) { this.on = true; this.seg = this.pre; this.pre = []; this.quiet = 0; this.sinceLive = 0; this.sincePartial = 0; this.h.start(); }
+      return;
+    }
+    this.seg.push(f);
+    this.quiet = speech ? 0 : this.quiet + 1;
+    this.sinceLive++; this.sincePartial++;
+    if (this.quiet >= 20) { this.end(this.seg.slice(0, this.seg.length - 12)); this.reset(); return; }  // 0.6 s pause ends it
+    if (this.seg.length >= 500) { this.end(this.seg); this.seg = []; this.h.start(); return; }        // 15 s max
+    if (this.sinceLive >= 25 && this.seg.length >= 50) { this.sinceLive = 0; this.h.live(join(this.seg.slice(-67))); }
+    if (this.sincePartial >= 40) { this.sincePartial = 0; this.h.partial(join(this.seg)); }
+  }
+  end(frames) { if (frames.length >= 10) this.h.end(join(frames)); else this.h.cancel(); }
+}
+function join(frames) { const a = new Float32Array(frames.length * FRAME); frames.forEach((f, i) => a.set(f, i * FRAME)); return a; }
+
+// ---------- captions ----------
+const entries = [];
+let liveEntry = null, lastWho = null, scrollPinned = true;
+const log = $('log');
+log.addEventListener('scroll', () => { scrollPinned = log.scrollHeight - log.scrollTop - log.clientHeight < 80; });
+function newEntry() {
+  $('empty')?.remove();
+  const el = document.createElement('div'); el.className = 'e live';
+  el.innerHTML = '<div class="bar"></div><div><button class="who"></button><div class="t"></div></div>';
+  const en = { el, who: null, guess: true, text: '', emb: null, dur: 0 };
+  el.querySelector('.who').onclick = () => pickWho(en);
+  entries.push(en); log.appendChild(el);
+  while (entries.length > 400) entries.shift().el.remove();
+  return en;
+}
+function paint(en) {
+  const w = en.who;
+  en.el.style.setProperty('--c', w ? w.color : '#adb5bd');
+  const b = en.el.querySelector('.who');
+  b.textContent = w ? w.name : 'Listening';
+  b.classList.toggle('guess', !!en.guess);
+  en.el.querySelector('.t').textContent = en.text;
+  if (scrollPinned) log.scrollTop = log.scrollHeight;
+}
+function showNow(w) {
+  const n = $('nowWho');
+  n.classList.toggle('quiet', !w);
+  n.style.setProperty('--c', w ? w.color : '#9aa0a6');
+  n.querySelector('span').textContent = w ? w.name + ' is talking' : (listening ? 'Listening…' : 'Not listening');
+}
+
+const handlers = {
+  level(db, floor) { $('meter').firstElementChild.style.width = Math.max(0, Math.min(100, (db - floor) * 4)) + '%'; },
+  start() { liveEntry = newEntry(); paint(liveEntry); },
+  cancel() { if (liveEntry) { liveEntry.el.remove(); entries.splice(entries.indexOf(liveEntry), 1); liveEntry = null; } },
+  async live(audio) {
+    const en = liveEntry; if (!en || !ready) return;
+    try {
+      const emb = await ask('embed', audio);
+      if (en !== liveEntry) return;
+      const r = classify(emb);
+      en.who = r.who || guestFor(emb); en.guess = true;
+      paint(en); showNow(en.who);
+    } catch {}
+  },
+  async partial(audio) {
+    const en = liveEntry; if (!en || !ready) return;
+    try { const t = await ask('partial', audio); if (en === liveEntry && en.el.classList.contains('live')) { en.text = t; paint(en); } } catch {}
+  },
+  async end(audio) {
+    const en = liveEntry || newEntry(); liveEntry = null;
+    en.el.classList.remove('live'); en.el.classList.add('pending'); en.dur = audio.length / SR;
+    if (!ready) return;
+    const [emb, text] = await Promise.all([ask('embed', audio).catch(() => null), ask('final', audio).catch(() => '')]);
+    en.el.classList.remove('pending');
+    if (!text || /^[\s.,!?-]*$/.test(text)) { en.el.remove(); entries.splice(entries.indexOf(en), 1); showNow(null); return; }
+    en.text = text;
+    if (emb) {
+      en.emb = emb;
+      const r = classify(emb);
+      if (r.who) {
+        en.who = r.who; en.guess = r.margin < 0.08;
+        if (settings.autoLearn && en.dur >= 2 && r.score >= settings.strict + 0.15 && r.margin >= 0.15) learn(r.who, emb, 'auto');
+      } else if (en.dur < 1.2 && lastWho) { en.who = lastWho; en.guess = true; }   // a short "yes" is usually the last speaker
+      else { en.who = guestFor(emb); en.guess = false; }
+    }
+    lastWho = en.who;
+    paint(en); showNow(null);
+    $('perf').textContent = `Speed: speech ${avg(perf.asr)} ms, voice ${avg(perf.emb)} ms per check.`;
+  },
+};
+const avg = (a) => a.length ? Math.round(a.slice(-20).reduce((x, y) => x + y, 0) / Math.min(20, a.length)) : '–';
+const seg = new Segmenter(handlers);
+
+// ---------- start / stop ----------
+let listening = false, wake = null;
+$('go').onclick = async () => {
+  if (listening) return stop();
+  try {
+    await micOn();
+    sink = (s) => seg.push(s);
+    listening = true; $('go').textContent = 'Stop'; $('go').classList.add('on');
+    showNow(null);
+    setStatus(people.length ? 'Listening.' : 'Listening. Nobody is set up yet, so speakers show as "Someone". Add people under People.');
+    try { wake = await navigator.wakeLock?.request('screen'); } catch {}
+  } catch (err) {
+    setStatus('Could not use the microphone. On the iPad, open Settings › Safari › Microphone and choose Allow, then try again.');
+  }
+};
+function stop() {
+  listening = false; sink = null; micOff(); seg.reset();
+  handlers.cancel();
+  $('go').textContent = 'Start'; $('go').classList.remove('on');
+  showNow(null); $('meter').firstElementChild.style.width = 0;
+  wake?.release?.(); wake = null;
+  setStatus('Stopped.');
+}
+document.addEventListener('visibilitychange', async () => {
+  if (document.visibilityState === 'visible' && listening) { try { wake = await navigator.wakeLock?.request('screen'); } catch {} }
+});
+
+// ---------- correcting who said it ----------
+function pickWho(en) {
+  if (!en.emb) return;
+  const menu = $('whoMenu'); menu.innerHTML = '';
+  const add = (label, color, fn) => {
+    const b = document.createElement('button'); b.innerHTML = '<i></i><span></span>';
+    b.style.setProperty('--c', color); b.querySelector('span').textContent = label; b.onclick = () => { fn(); $('dlgWho').close(); };
+    menu.appendChild(b);
+  };
+  for (const p of people) add(p.name, p.color, () => { reassign(en, p); if (en.dur >= 1) learn(p, en.emb, 'fix'); });
+  add('Someone else', GUEST, () => reassign(en, guestFor(en.emb)));
+  if (en.who?.guest) add('Save "' + en.who.name + '" as a new person…', PALETTE[people.length % PALETTE.length], () => {
+    openPeople(); $('newName').value = ''; $('newName').placeholder = 'Name for ' + en.who.name; $('newName').focus();
+    pendingGuest = en.who;
+  });
+  $('dlgWho').showModal();
+}
+let pendingGuest = null;
+function reassign(en, who) {
+  const old = en.who;
+  en.who = who; en.guess = false; paint(en);
+  // Fix the same mistake in the last few lines too, if they were the same wrong guess.
+  for (const o of entries.slice(-6)) if (o !== en && o.who === old && o.guess && o.emb && who && !who.guest && cos(o.emb, en.emb) > 0.6) { o.who = who; o.guess = false; paint(o); }
+}
+
+// ---------- people & recording voices ----------
+function openPeople() { renderPeople(); if (!$('dlgPeople').open) $('dlgPeople').showModal(); }
+$('btnPeople').onclick = openPeople;
+function renderPeople() {
+  const list = $('peopleList'); list.innerHTML = '';
+  if (!people.length) list.innerHTML = '<p class="hint">Nobody yet. Add the people your mother talks with most.</p>';
+  for (const p of people) {
+    const d = document.createElement('div'); d.className = 'person'; d.style.setProperty('--c', p.color);
+    const n = p.embs.length, enr = p.embs.filter(e => e.k === 'enroll').length;
+    d.innerHTML = '<div class="dot"></div><div class="nm"></div><div class="info"></div><div class="acts"><button data-a="rec" class="primary"></button><button data-a="file">Use an audio file</button><button data-a="ren">Rename</button><button data-a="del" class="danger">Remove</button></div>';
+    d.querySelector('.nm').textContent = p.name;
+    d.querySelector('.info').textContent = n ? `Voice saved (${enr} recorded samples${n > enr ? ', ' + (n - enr) + ' learned in conversation' : ''})` : 'Voice not recorded yet';
+    d.querySelector('[data-a=rec]').textContent = n ? 'Record more' : 'Record voice';
+    d.querySelector('[data-a=rec]').onclick = () => openRecord(p);
+    d.querySelector('[data-a=file]').onclick = () => { enrollTarget = p; $('enrollFile').click(); };
+    d.querySelector('[data-a=ren]').onclick = () => {
+      const nm = d.querySelector('.nm'); const inp = document.createElement('input'); inp.type = 'text'; inp.value = p.name; nm.replaceWith(inp); inp.focus();
+      const done = () => { const v = inp.value.trim(); if (v) { p.name = v; savePeople(); } renderPeople(); entries.forEach(paint); };
+      inp.onblur = done; inp.onkeydown = (e) => { if (e.key === 'Enter') inp.blur(); };
+    };
+    d.querySelector('[data-a=del]').onclick = (e) => {
+      const b = e.currentTarget;
+      if (b.dataset.sure) { people = people.filter(x => x !== p); savePeople(); renderPeople(); }
+      else { b.dataset.sure = 1; b.textContent = 'Tap again to remove ' + p.name; }
+    };
+    list.appendChild(d);
+  }
+}
+$('addPerson').onclick = () => {
+  const name = $('newName').value.trim(); if (!name) { $('newName').focus(); return; }
+  const used = new Set(people.map(p => p.color));
+  const p = { id: 'p' + Date.now(), name, color: PALETTE.find(c => !used.has(c)) || PALETTE[people.length % PALETTE.length], embs: [] };
+  if (pendingGuest) { p.embs = pendingGuest.embs.map(e => ({ v: round(e.v), k: 'fix' })); for (const en of entries) if (en.who === pendingGuest) { en.who = p; paint(en); } pendingGuest = null; }
+  p.centroid = centroid(p.embs);
+  people.push(p); savePeople(); $('newName').value = ''; $('newName').placeholder = 'Name, e.g. Sarah';
+  renderPeople();
+  if (!p.embs.length) openRecord(p);
+};
+$('newName').onkeydown = (e) => { if (e.key === 'Enter') $('addPerson').click(); };
+
+let rec = null, enrollTarget = null;
+function openRecord(p) {
+  $('recTitle').textContent = 'Record ' + p.name + "'s voice";
+  $('recHint').textContent = p.name + ': tap Start recording, then read this aloud in your normal voice.';
+  $('passage').textContent = PASSAGE;
+  $('recBar').firstElementChild.style.width = 0;
+  $('recInfo').textContent = 'Aim for about 30 seconds of speech.';
+  $('recGo').disabled = !ready; $('recGo').textContent = ready ? 'Start recording' : 'Wait, still getting ready…';
+  $('recDone').disabled = true;
+  rec = { p, frames: [], on: false };
+  $('dlgRecord').showModal();
+}
+$('recGo').onclick = async () => {
+  if (!rec) return;
+  if (rec.on) { finishRecording(); return; }
+  try { await micOn(); } catch { $('recInfo').textContent = 'Could not use the microphone. Allow it in Settings › Safari › Microphone.'; return; }
+  rec.on = true; $('recGo').textContent = 'Stop'; $('recDone').disabled = true;
+  const vad = new Segmenter({ start() {}, end() {}, cancel() {}, live() {}, partial() {}, level() {} });
+  const keepFloor = (f) => { let e = 0; for (const v of f) e += v * v; return 10 * Math.log10(e / f.length + 1e-10); };
+  let acc = new Float32Array(0);
+  const prevSink = sink;
+  rec.prevSink = prevSink;
+  sink = (s) => {
+    if (prevSink) prevSink(s);
+    const b = new Float32Array(acc.length + s.length); b.set(acc); b.set(s, acc.length);
+    let o = 0;
+    for (; o + FRAME <= b.length; o += FRAME) {
+      const f = b.slice(o, o + FRAME), db = keepFloor(f);
+      vad.frame(f);   // keeps the noise floor up to date
+      if (db > Math.max(vad.floor + settings.sens, -60)) rec.frames.push(f);
+    }
+    acc = b.slice(o);
+    const secs = rec.frames.length * FRAME / SR;
+    $('recBar').firstElementChild.style.width = Math.min(100, secs / 30 * 100) + '%';
+    $('recInfo').textContent = Math.floor(secs) + ' seconds of speech' + (secs >= 30 ? ' — that\'s plenty, tap Stop.' : '');
+    if (secs >= 45) finishRecording();
+  };
+};
+function finishRecording() {
+  if (!rec?.on) return;
+  rec.on = false; sink = rec.prevSink || null; if (!listening) micOff();
+  $('recGo').textContent = 'Record more'; $('recDone').disabled = rec.frames.length * FRAME / SR < 8;
+  if ($('recDone').disabled) $('recInfo').textContent = 'That was a bit short. Tap Record more and keep reading (at least 8 seconds of speech).';
+}
+$('recDone').onclick = async () => {
+  if (!rec) return;
+  $('recDone').disabled = true; $('recGo').disabled = true; $('recInfo').textContent = 'Learning the voice…';
+  const n = await enrollAudio(rec.p, join(rec.frames));
+  $('recInfo').textContent = `Saved ${n} voice samples for ${rec.p.name}.`;
+  setTimeout(() => { $('dlgRecord').close(); renderPeople(); }, 900);
+};
+$('recCancel').onclick = () => { if (rec?.on) { rec.on = false; sink = rec.prevSink || null; if (!listening) micOff(); } rec = null; $('dlgRecord').close(); };
+$('dlgRecord').addEventListener('close', () => { if (rec?.on) { rec.on = false; sink = rec.prevSink || null; if (!listening) micOff(); } });
+
+async function enrollAudio(p, audio) {
+  // Voiceprints from overlapping 3-second windows, plus one from all of it.
+  const win = 3 * SR, hop = 1.5 * SR, embs = [];
+  for (let s = 0; s + win <= audio.length && embs.length < 24; s += hop) embs.push(await ask('embed', audio.slice(s, s + win)));
+  embs.push(await ask('embed', audio.slice(0, Math.min(audio.length, 20 * SR))));
+  for (const v of embs) p.embs.push({ v: round(v), k: 'enroll' });
+  p.centroid = centroid(p.embs); savePeople();
+  if (!listening) setStatus("Ready. Tap Start.");
+  return embs.length;
+}
+async function decodeFile(file) {
+  const oc = new (window.OfflineAudioContext || window.webkitOfflineAudioContext)(1, SR, SR);
+  const buf = await oc.decodeAudioData(await file.arrayBuffer());
+  const ch = buf.getChannelData(0);
+  if (buf.numberOfChannels === 1) return ch;
+  const out = new Float32Array(ch.length);
+  for (let c = 0; c < buf.numberOfChannels; c++) { const d = buf.getChannelData(c); for (let i = 0; i < out.length; i++) out[i] += d[i] / buf.numberOfChannels; }
+  return out;
+}
+function speechOnly(audio) {
+  const v = new Segmenter({ level() {} }); const keep = [];
+  for (let o = 0; o + FRAME <= audio.length; o += FRAME) {
+    const f = audio.slice(o, o + FRAME); let e = 0; for (const x of f) e += x * x;
+    const db = 10 * Math.log10(e / FRAME + 1e-10);
+    if (db > Math.max(v.floor + settings.sens, -60)) keep.push(f);
+    if (db <= v.floor + settings.sens) v.floor = db < v.floor ? v.floor * 0.7 + db * 0.3 : v.floor + 0.03;
+  }
+  return join(keep);
+}
+$('enrollFile').onchange = async (e) => {
+  const f = e.target.files[0]; e.target.value = '';
+  if (!f || !enrollTarget) return;
+  if (!ready) { setStatus('Still getting ready; try again in a moment.'); return; }
+  const p = enrollTarget; setStatus('Learning ' + esc(p.name) + "'s voice from the file…");
+  try {
+    const audio = speechOnly(await decodeFile(f));
+    if (audio.length < 5 * SR) { setStatus('That file has too little speech in it (need at least 5 seconds).'); return; }
+    const n = await enrollAudio(p, audio);
+    setStatus(`Saved ${n} voice samples for ${esc(p.name)}.`); renderPeople();
+  } catch { setStatus('Could not read that audio file.'); }
+};
+
+// ---------- feeding a recording through the captions ----------
+async function feed(audio, speed = 1) {
+  const chunk = 1600; let i = 0;
+  sink = (s) => seg.push(s);
+  listening = true; showNow(null);
+  await new Promise((res) => {
+    const t = setInterval(() => {
+      if (i >= audio.length) { clearInterval(t); res(); return; }
+      seg.push(audio.slice(i, i + chunk)); i += chunk;
+    }, 100 / speed);
+  });
+  seg.push(new Float32Array(SR));   // trailing silence closes the last sentence
+  listening = false; sink = null;
+}
+$('feedFile').onchange = async (e) => {
+  const f = e.target.files[0]; e.target.value = '';
+  if (!f || !ready) return;
+  $('dlgSettings').close();
+  setStatus('Captioning the recording…');
+  await feed(await decodeFile(f), 1);
+  setStatus('Finished the recording.');
+};
+window.__wt = {  // used for testing
+  feedUrl: async (url, speed) => feed(await decodeFile(await (await fetch(url)).blob()), speed),
+  enrollUrl: async (name, url) => { let p = people.find(x => x.name === name); if (!p) { $('newName').value = name; $('addPerson').click(); $('dlgRecord').close(); $('dlgPeople').close(); p = people.find(x => x.name === name); } return enrollAudio(p, speechOnly(await decodeFile(await (await fetch(url)).blob()))); },
+  entries: () => entries.map(e => ({ who: e.who?.name, guess: e.guess, text: e.text, dur: +e.dur.toFixed(1) })),
+  scores: () => entries.filter(e => e.emb).map(e => Object.fromEntries(people.map(p => [p.name, +score(e.emb, p.embs, p.centroid).toFixed(3)]))),
+  get ready() { return ready; }, perf,
+};
+
+// ---------- settings panel ----------
+$('btnSettings').onclick = () => $('dlgSettings').showModal();
+document.querySelectorAll('[data-close]').forEach(b => b.onclick = () => b.closest('dialog').close());
+const applyCap = () => document.documentElement.style.setProperty('--cap', settings.cap + 'px');
+$('btnBigger').onclick = () => { settings.cap = Math.min(56, settings.cap + 4); applyCap(); saveSettings(); };
+$('btnSmaller').onclick = () => { settings.cap = Math.max(18, settings.cap - 4); applyCap(); saveSettings(); };
+$('engine').value = settings.engine;
+$('engine').onchange = () => { settings.engine = $('engine').value; saveSettings(); if (listening) stop(); startWorker(); };
+const showVals = () => { $('strictVal').textContent = Math.round((settings.strict - 0.2) / 0.5 * 100) + '%'; $('sensVal').textContent = settings.sens <= 8 ? 'high' : settings.sens >= 14 ? 'low' : 'medium'; };
+$('strict').value = settings.strict; $('sens').value = settings.sens; $('autoLearn').checked = settings.autoLearn;
+$('strict').oninput = () => { settings.strict = +$('strict').value; showVals(); saveSettings(); };
+$('sens').oninput = () => { settings.sens = +$('sens').value; showVals(); saveSettings(); };
+$('autoLearn').onchange = () => { settings.autoLearn = $('autoLearn').checked; saveSettings(); };
+$('clearLog').onclick = () => { for (const e of entries) e.el.remove(); entries.length = 0; guests.length = 0; $('dlgSettings').close(); };
+$('copyBackup').onclick = async () => {
+  const text = JSON.stringify({ app: 'whos-talking', v: 1, people: people.map(({ centroid, ...p }) => p) });
+  try { await navigator.clipboard.writeText(text); $('copyBackup').textContent = 'Copied'; }
+  catch { $('restoreBox').hidden = false; $('restoreText').value = text; $('restoreText').select(); $('copyBackup').textContent = 'Select and copy the text below'; }
+};
+$('showRestore').onclick = () => { $('restoreBox').hidden = false; $('restoreText').value = ''; $('restoreText').focus(); };
+$('doRestore').onclick = () => {
+  try {
+    const d = JSON.parse($('restoreText').value);
+    if (!Array.isArray(d.people)) throw 0;
+    people = d.people.filter(p => p && p.name && Array.isArray(p.embs));
+    for (const p of people) p.centroid = centroid(p.embs);
+    savePeople(); $('doRestore').textContent = 'Restored ' + people.length + ' people';
+  } catch { $('doRestore').textContent = 'That is not a valid backup'; }
+};
+applyCap(); showVals();
+if (!window.isSecureContext || !navigator.mediaDevices) setStatus('This page needs a secure (https) address to use the microphone.');
+else startWorker();
+}
+</script>
+</body>
+</html>
